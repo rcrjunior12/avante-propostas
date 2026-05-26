@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Avante — Gerador de Propostas</title>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+/* ===================== RESET & BASE ===================== */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --av-yellow:#F5C400;--av-dark:#1A1A18;--av-green:#1D9E75;
+  --av-red:#E24B4A;--av-amber:#E09B00;--av-yellow-light:#FFF8D6;
+  --av-yellow-mid:#FEE96A;--av-bg:#F7F6F0;--av-border:#E8E4D0;
+  --av-muted:#888;--av-surface:#fff
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  background:var(--av-bg);color:var(--av-dark);min-height:100vh}
+.hidden{display:none!important}
+input,select,textarea{
+  font-family:inherit;font-size:13px;border:1.5px solid #ddd;
+  border-radius:8px;padding:8px 11px;background:#fff;
+  color:var(--av-dark);width:100%;outline:none;transition:border .15s}
+input:focus,select:focus,textarea:focus{
+  border-color:var(--av-yellow);box-shadow:0 0 0 3px rgba(245,196,0,.15)}
+label{font-size:11px;color:#666;display:block;margin-bottom:3px;font-weight:500}
+.field{margin-bottom:10px}
+.row{display:flex;gap:10px}.row>.field{flex:1}
+
+/* ===================== LOGIN ===================== */
+#screen-login{
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;background:var(--av-dark)}
+.login-card{
+  background:#fff;border:1px solid var(--av-border);border-radius:14px;
+  padding:2.5rem;width:340px;box-shadow:0 4px 24px rgba(0,0,0,.2)}
+.logo-box{
+  width:48px;height:48px;background:var(--av-yellow);border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--av-dark);font-size:20px;font-weight:900;margin-bottom:12px}
+.login-title{font-size:16px;font-weight:700;color:var(--av-dark);margin-bottom:2px}
+.login-sub{font-size:11px;color:var(--av-muted);text-transform:uppercase;
+  letter-spacing:.06em;margin-bottom:1.5rem}
+.btn-login{
+  width:100%;padding:12px;font-size:14px;background:var(--av-yellow);
+  color:var(--av-dark);border:none;border-radius:8px;cursor:pointer;
+  font-weight:800;margin-top:6px;letter-spacing:.02em;transition:background .15s}
+.btn-login:hover{background:var(--av-amber)}
+.login-err{font-size:12px;color:#A32D2D;min-height:16px;margin-bottom:6px;text-align:center}
+
+/* ===================== TOPBAR ===================== */
+#screen-main{max-width:1100px;margin:0 auto;padding:16px}
+.topbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 16px;background:var(--av-dark);border-radius:10px;margin-bottom:14px}
+.logo-sm{
+  width:34px;height:34px;background:var(--av-yellow);border-radius:7px;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--av-dark);font-size:15px;font-weight:900}
+.topbar-title{font-size:14px;font-weight:600;color:#fff;margin-left:8px}
+.topbar-sub{font-size:10px;color:rgba(255,255,255,.4);margin-left:8px}
+.user-pill{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);
+  border-radius:20px;padding:5px 12px;font-size:12px;color:rgba(255,255,255,.75)}
+.badge-role{
+  font-size:9px;background:var(--av-yellow);color:var(--av-dark);
+  border-radius:20px;padding:1px 7px;font-weight:700}
+.btn-sair{
+  display:flex;align-items:center;gap:4px;padding:6px 12px;font-size:12px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+  border-radius:20px;cursor:pointer;color:rgba(255,255,255,.6)}
+.btn-sair:hover{background:rgba(255,255,255,.13);color:#fff}
+
+/* ===================== TABS ===================== */
+.tabs{
+  display:flex;gap:3px;background:var(--av-dark);border-radius:10px;
+  padding:5px;margin-bottom:14px;flex-wrap:wrap}
+.tab{
+  padding:6px 14px;font-size:12px;border-radius:7px;border:none;
+  background:transparent;color:rgba(255,255,255,.5);cursor:pointer;
+  font-family:inherit;font-weight:500;white-space:nowrap;transition:color .15s}
+.tab:hover{color:rgba(255,255,255,.85)}
+.tab.active{background:var(--av-yellow);color:var(--av-dark);font-weight:700}
+
+/* ===================== COMPONENTS ===================== */
+.metric{
+  background:#fff;border-radius:10px;padding:12px 14px;
+  border:1px solid var(--av-border);border-top:3px solid var(--av-yellow)}
+.mlabel{font-size:10px;color:var(--av-muted);margin-bottom:3px;
+  text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.mval{font-size:21px;font-weight:600;color:var(--av-dark)}
+.sec{background:#fff;border:1px solid var(--av-border);border-radius:10px;padding:14px;margin-bottom:12px}
+.sec-title{
+  font-size:11px;font-weight:700;color:var(--av-dark);text-transform:uppercase;
+  letter-spacing:.06em;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #f0efe8}
+.btn-new{
+  display:flex;align-items:center;gap:5px;padding:7px 14px;font-size:12px;
+  font-family:inherit;background:var(--av-yellow);color:var(--av-dark);
+  border:none;border-radius:8px;cursor:pointer;font-weight:700;transition:background .15s}
+.btn-new:hover{background:var(--av-amber)}
+.btn-out{
+  display:flex;align-items:center;gap:5px;padding:7px 14px;font-size:12px;
+  font-family:inherit;background:#fff;border:1px solid #e0dfd8;
+  border-radius:8px;cursor:pointer;color:#555;font-family:inherit}
+.btn-out:hover{background:#f5f5f0}
+.btn-xs{
+  padding:4px 10px;font-size:11px;border-radius:6px;border:1px solid #e0dfd8;
+  background:#fff;cursor:pointer;color:#555;font-family:inherit}
+.btn-xs:hover{background:#f5f5f0}
+.btn-xs-del{border-color:#fccece;color:var(--av-red)}
+.btn-xs-del:hover{background:#fff0f0}
+.btn-xs-save{background:var(--av-yellow);border-color:var(--av-yellow);color:var(--av-dark);font-weight:700}
+.btn-xs-save:hover{background:var(--av-amber)}
+
+/* ===================== SUBTABS ===================== */
+.subtabs{display:flex;gap:2px;margin-bottom:12px;flex-wrap:wrap}
+.stab{
+  padding:5px 13px;font-size:11px;border-radius:6px;
+  border:1px solid #e0dfd8;background:#fff;cursor:pointer;
+  color:#666;font-family:inherit;font-weight:500;transition:all .15s}
+.stab.active{background:var(--av-dark);color:var(--av-yellow);border-color:var(--av-dark);font-weight:700}
+
+/* ===================== TABLE ===================== */
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-size:10px;font-weight:700;color:var(--av-muted);
+  padding:5px 7px;border-bottom:1px solid #f0efe8;
+  text-transform:uppercase;letter-spacing:.04em}
+td{padding:5px 7px;border-bottom:1px solid #f7f6f0;vertical-align:middle}
+td input,td select{padding:5px 7px;font-size:12px;border-radius:5px}
+tr:last-child td{border-bottom:none}
+
+/* ===================== CHIPS ===================== */
+.chip{
+  display:inline-flex;align-items:center;font-size:10px;
+  padding:2px 9px;border-radius:20px;font-weight:700;border:1px solid transparent}
+.chip-ab{background:#E6F1FB;color:#185FA5;border-color:#b5d4f4}
+.chip-neg{background:var(--av-yellow-light);color:#7a5f00;border-color:var(--av-yellow-mid)}
+.chip-ap{background:#eafaf4;color:#0F6E56;border-color:#9FE1CB}
+.chip-rec{background:#FCEBEB;color:#A32D2D;border-color:#F7C1C1}
+
+/* ===================== PROPOSTA CARD ===================== */
+.prop-item{
+  background:#fff;border:1px solid var(--av-border);
+  border-radius:10px;padding:13px 15px;margin-bottom:8px;transition:border-color .15s}
+.prop-item:hover{border-color:#bbb}
+.prop-nome{font-size:14px;font-weight:600;color:var(--av-dark)}
+.prop-num{font-size:11px;color:var(--av-muted);font-weight:400}
+.prop-valor{font-size:16px;font-weight:700;color:var(--av-green)}
+.prop-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.rev-list{margin-top:10px;padding-top:10px;border-top:1px solid #f0efe8}
+.rev-item{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:6px 10px;background:#f7f6f0;border-radius:7px;margin-bottom:4px}
+.rev-chip{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:700}
+
+/* ===================== TOTALS ===================== */
+.total-line{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:7px 0;border-top:1px solid #f0efe8;font-size:13px;margin-top:6px}
+.total-val{font-size:16px;font-weight:700;color:var(--av-green)}
+
+/* ===================== RESUMO BOX ===================== */
+.res-box{background:var(--av-dark);border-radius:10px;padding:16px 18px}
+.res-row{
+  display:flex;justify-content:space-between;padding:6px 0;
+  border-bottom:1px solid rgba(255,255,255,.07);font-size:13px}
+.res-row span:first-child{color:rgba(255,255,255,.55)}
+
+/* ===================== LOADING ===================== */
+.loading-overlay{
+  position:fixed;inset:0;background:rgba(26,26,24,.85);
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;z-index:9999;gap:14px}
+.spinner{
+  width:36px;height:36px;border:3px solid rgba(245,196,0,.2);
+  border-top-color:var(--av-yellow);border-radius:50%;
+  animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{color:rgba(255,255,255,.7);font-size:13px}
+
+/* ===================== TOAST ===================== */
+.toast{
+  position:fixed;bottom:24px;right:24px;
+  background:var(--av-dark);color:#fff;border-radius:10px;
+  padding:12px 18px;font-size:13px;z-index:9998;
+  border-left:4px solid var(--av-yellow);
+  box-shadow:0 4px 16px rgba(0,0,0,.25);
+  animation:slideIn .25s ease}
+@keyframes slideIn{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* ===================== CONFIG BANNER ===================== */
+#config-banner{
+  background:#fff3cd;border:1px solid #ffc107;border-radius:8px;
+  padding:12px 16px;margin-bottom:14px;font-size:13px;color:#856404}
+
+/* ===================== RESPONSIVE ===================== */
+@media(max-width:600px){
+  #screen-main{padding:10px}
+  .row{flex-direction:column}
+  .row>.field{flex:unset}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay hidden" id="loading">
+  <div class="spinner"></div>
+  <span class="loading-text" id="loading-text">Carregando...</span>
+</div>
+
+<!-- ==================== LOGIN ==================== -->
+<div id="screen-login">
+  <div class="login-card">
+    <div class="logo-box">R$</div>
+    <div class="login-title">Gerador de Propostas</div>
+    <div class="login-sub">Avante Serviços</div>
+    <div class="field"><label>E-mail</label><input type="email" id="inp-user" placeholder="seu@email.com" /></div>
+    <div class="field"><label>Senha</label><input type="password" id="inp-pass" placeholder="••••••" /></div>
+    <div class="login-err" id="login-err"></div>
+    <button class="btn-login" onclick="doLogin()">Entrar</button>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP ==================== -->
+<div id="screen-main" class="hidden">
+
+  <!-- Config banner (shown until Firebase is configured) -->
+  <div id="config-banner">
+    ⚙️ <strong>Firebase não configurado.</strong>
+    Abra este arquivo em um editor, localize a seção <code>FIREBASE CONFIG</code> no JavaScript e substitua pelos seus dados do projeto Firebase.
+    <a href="#" onclick="document.getElementById('config-banner').classList.add('hidden');return false" style="margin-left:8px;color:#856404;font-weight:700">Fechar aviso</a>
+  </div>
+
+  <div class="topbar">
+    <div style="display:flex;align-items:center">
+      <div class="logo-sm">R$</div>
+      <div>
+        <span class="topbar-title" style="margin-left:10px">Gerador de Propostas</span>
+        <span class="topbar-sub" style="display:block;margin-left:10px">Avante Serviços</span>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="user-pill">
+        <span id="user-label">—</span>
+        <span class="badge-role" id="user-role"></span>
+      </div>
+      <button class="btn-sair" onclick="doLogout()">↩ Sair</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showNav('dashboard',this)">Dashboard</button>
+    <button class="tab" onclick="showNav('nova-proposta',this)">+ Nova Proposta</button>
+    <button class="tab" onclick="showNav('propostas',this)">Propostas</button>
+    <button class="tab" onclick="showNav('profissionais',this)">Profissionais</button>
+  </div>
+
+  <!-- ===== DASHBOARD ===== -->
+  <div id="nav-dashboard">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px" id="dash-metrics">
+      <div class="metric"><div class="mlabel">Total de propostas</div><div class="mval" id="dm-total">—</div></div>
+      <div class="metric"><div class="mlabel">Em aberto</div><div class="mval" id="dm-abertas" style="color:#185FA5">—</div></div>
+      <div class="metric"><div class="mlabel">Aprovadas</div><div class="mval" id="dm-aprov" style="color:var(--av-green)">—</div></div>
+    </div>
+    <div class="sec">
+      <div class="sec-title">Últimas propostas</div>
+      <div id="dash-recentes"><p style="color:var(--av-muted);font-size:13px">Carregando...</p></div>
+    </div>
+  </div>
+
+  <!-- ===== NOVA PROPOSTA ===== -->
+  <div id="nav-nova-proposta" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+      <span style="font-size:15px;font-weight:700" id="prop-edit-label">Nova Proposta</span>
+      <div style="display:flex;gap:6px">
+        <button class="btn-out" onclick="clearProposta()">✕ Limpar</button>
+        <button class="btn-new" onclick="salvarProposta()">💾 Salvar Proposta</button>
+      </div>
+    </div>
+
+    <div class="subtabs">
+      <button class="stab active" onclick="showStab('st-info',this)">Informações</button>
+      <button class="stab" onclick="showStab('st-hh',this)">Mão de Obra</button>
+      <button class="stab" onclick="showStab('st-desl',this)">Deslocamento</button>
+      <button class="stab" onclick="showStab('st-hotel',this)">Hotel / Refeição</button>
+      <button class="stab" onclick="showStab('st-extra',this)">Custos Adicionais</button>
+      <button class="stab" onclick="showStab('st-resumo',this);renderResumo()">Resumo</button>
+    </div>
+
+    <!-- Informações -->
+    <div id="st-info" class="sec">
+      <div class="sec-title">Dados da Proposta</div>
+      <div class="row">
+        <div class="field"><label>Cliente</label><input type="text" id="p-cliente" /></div>
+        <div class="field"><label>Nº Proposta</label><input type="text" id="p-numero" placeholder="Ex: 2024-001" /></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Descrição do Serviço</label><input type="text" id="p-descricao" /></div>
+        <div class="field"><label>Local</label><input type="text" id="p-local" /></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Data</label><input type="date" id="p-data" /></div>
+        <div class="field"><label>Validade (dias)</label><input type="number" id="p-validade" value="30" /></div>
+      </div>
+      <div class="field"><label>Observações</label><textarea id="p-obs" rows="3" style="resize:vertical"></textarea></div>
+    </div>
+
+    <!-- Mão de Obra -->
+    <div id="st-hh" class="sec hidden">
+      <div class="sec-title">Planilha de H.H. — Mão de Obra</div>
+      <div class="row" style="max-width:440px;margin-bottom:12px">
+        <div class="field"><label>Horas trabalhadas / dia</label><input type="number" id="p-horas-dia" value="8.8" step="0.1" oninput="calcAll()" /></div>
+        <div class="field"><label>Margem de negociação (%)</label><input type="number" id="p-margem" value="5" step="0.1" oninput="calcAll()" /></div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr>
+            <th style="min-width:170px">Profissional</th>
+            <th>Qtde</th>
+            <th>Dias HN</th>
+            <th>Dias HE 60%</th>
+            <th>Dias HE 100%</th>
+            <th>Ad. Not.</th>
+            <th style="color:var(--av-green)">Subtotal</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="hh-body"></tbody>
+        </table>
+      </div>
+      <button class="btn-out" style="margin-top:10px;font-size:11px" onclick="addHHRow()">+ Adicionar linha</button>
+      <div class="total-line"><span style="font-weight:600">Total Mão de Obra</span><span class="total-val" id="tot-hh">R$ 0,00</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;color:var(--av-muted)">
+        <span>Após margem de negociação</span><span id="tot-hh-m">R$ 0,00</span>
+      </div>
+    </div>
+
+    <!-- Deslocamento -->
+    <div id="st-desl" class="sec hidden">
+      <div class="sec-title">Deslocamento</div>
+      <div class="row" style="max-width:480px">
+        <div class="field"><label>Qtde de viagens</label><input type="number" id="desl-viagens" value="0" oninput="calcAll()" /></div>
+        <div class="field"><label>Total km</label><input type="number" id="desl-km" value="0" oninput="calcAll()" /></div>
+        <div class="field"><label>Preço / km (R$)</label><input type="number" id="desl-pkm" value="1.20" step="0.01" oninput="calcAll()" /></div>
+      </div>
+      <div class="total-line"><span style="font-weight:600">Total Deslocamento</span><span class="total-val" id="tot-desl">R$ 0,00</span></div>
+    </div>
+
+    <!-- Hotel / Refeição -->
+    <div id="st-hotel" class="sec hidden">
+      <div class="sec-title">Hotel / Refeição</div>
+      <div class="row" style="max-width:360px">
+        <div class="field"><label>Qtde diárias</label><input type="number" id="hotel-diarias" value="0" oninput="calcAll()" /></div>
+        <div class="field"><label>Preço / diária (R$)</label><input type="number" id="hotel-preco" value="0" step="0.01" oninput="calcAll()" /></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--av-muted);padding:4px 0">
+        <span>Total Hotel</span><span id="tot-hotel">R$ 0,00</span>
+      </div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid #f0efe8">
+        <div class="row" style="max-width:360px">
+          <div class="field"><label>Qtde refeições</label><input type="number" id="ref-qtde" value="0" oninput="calcAll()" /></div>
+          <div class="field"><label>Preço / refeição (R$)</label><input type="number" id="ref-preco" value="25" step="0.01" oninput="calcAll()" /></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--av-muted);padding:4px 0">
+        <span>Total Refeições</span><span id="tot-ref">R$ 0,00</span>
+      </div>
+      <div class="total-line"><span style="font-weight:600">Total Hospedagem + Refeições</span><span class="total-val" id="tot-hosp">R$ 0,00</span></div>
+    </div>
+
+    <!-- Custos Adicionais -->
+    <div id="st-extra" class="sec hidden">
+      <div class="sec-title">Custos Adicionais</div>
+      <table>
+        <thead><tr>
+          <th>Descrição</th><th>Qtde</th><th>Preço Unit. (R$)</th>
+          <th style="color:var(--av-green)">Total</th><th></th>
+        </tr></thead>
+        <tbody id="extra-body"></tbody>
+      </table>
+      <button class="btn-out" style="margin-top:10px;font-size:11px" onclick="addExtraRow()">+ Adicionar item</button>
+      <div class="total-line"><span style="font-weight:600">Total Custos Adicionais</span><span class="total-val" id="tot-extra">R$ 0,00</span></div>
+    </div>
+
+    <!-- Resumo -->
+    <div id="st-resumo" class="hidden">
+      <div class="sec" style="margin-bottom:10px">
+        <div class="sec-title">Identificação</div>
+        <div id="resumo-ident" style="font-size:13px;color:var(--av-muted)">Preencha os dados da proposta.</div>
+      </div>
+      <div class="res-box">
+        <div class="res-row"><span>Mão de Obra (após margem)</span><span id="res-hh" style="font-weight:600;color:#fff">R$ 0,00</span></div>
+        <div class="res-row"><span>Deslocamento</span><span id="res-desl" style="font-weight:600;color:#fff">R$ 0,00</span></div>
+        <div class="res-row"><span>Hospedagem + Refeições</span><span id="res-hosp2" style="font-weight:600;color:#fff">R$ 0,00</span></div>
+        <div class="res-row" style="border-bottom:none"><span>Custos Adicionais</span><span id="res-extra" style="font-weight:600;color:#fff">R$ 0,00</span></div>
+        <div style="display:flex;justify-content:space-between;padding:10px 0 4px;border-top:1px solid rgba(255,255,255,.12);margin-top:6px">
+          <span style="color:rgba(255,255,255,.55);font-size:12px">Subtotal</span>
+          <span id="res-sub" style="font-weight:700;color:#fff">R$ 0,00</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin:10px 0">
+          <label style="color:rgba(255,255,255,.5);margin:0;font-size:11px;white-space:nowrap;width:auto">Imposto (%)</label>
+          <input type="number" id="p-imposto" value="18" step="0.1"
+            style="width:90px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15);color:#fff;padding:5px 8px"
+            oninput="renderResumo()" />
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 0;border-top:1px solid rgba(255,255,255,.18)">
+          <span style="font-size:15px;font-weight:700;color:var(--av-yellow)">VALOR FINAL</span>
+          <span id="res-final" style="font-size:28px;font-weight:800;color:var(--av-yellow)">R$ 0,00</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PROPOSTAS ===== -->
+  <div id="nav-propostas" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <span style="font-size:15px;font-weight:700">Propostas</span>
+      <button class="btn-new" onclick="initNovaProposta()">+ Nova</button>
+    </div>
+    <div id="lista-propostas"><p style="color:var(--av-muted);font-size:13px">Carregando...</p></div>
+  </div>
+
+  <!-- ===== PROFISSIONAIS ===== -->
+  <div id="nav-profissionais" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <span style="font-size:15px;font-weight:700">Profissionais & Tarifas H/H</span>
+      <button class="btn-new" onclick="toggleAddProf()">+ Adicionar</button>
+    </div>
+    <div id="add-prof-form" class="sec hidden" style="margin-bottom:12px">
+      <div class="sec-title">Novo Profissional</div>
+      <div class="row" style="max-width:420px">
+        <div class="field"><label>Nome / Cargo</label><input type="text" id="new-prof-nome" /></div>
+        <div class="field"><label>H.H. Normal (R$/h)</label><input type="number" id="new-prof-hh" step="0.001" /></div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:4px">
+        <button class="btn-xs btn-xs-save" onclick="salvarProf()">Salvar</button>
+        <button class="btn-xs" onclick="toggleAddProf()">Cancelar</button>
+      </div>
+    </div>
+    <div class="sec">
+      <div id="lista-profissionais"><p style="color:var(--av-muted);font-size:13px">Carregando...</p></div>
+    </div>
+  </div>
+
+</div><!-- /screen-main -->
+
+<!-- ==================== JAVASCRIPT ==================== -->
+<script>
+/* ============================================================
+   FIREBASE CONFIG — SUBSTITUA PELOS SEUS DADOS
+   Console Firebase > Configurações do projeto > Seus aplicativos
+   ============================================================ */
+const firebaseConfig = {
+  apiKey:            "AIzaSyC2uIMb9SPLdM1fn_yMzWH9PEnTYTsjqO4",
+  authDomain:        "avante-propostas.firebaseapp.com",
+  projectId:         "avante-propostas",
+  storageBucket:     "avante-propostas.firebasestorage.app",
+  messagingSenderId: "828031042419",
+  appId:             "1:828031042419:web:a9f9bc342b2eaad89cbb06"
+};
+/* ============================================================ */
+
+/* --- INIT FIREBASE --- */
+let db = null, auth = null, FB_OK = false;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db   = firebase.firestore();
+  auth = firebase.auth();
+  if (true) {
+    FB_OK = true;
+    document.getElementById('config-banner').classList.add('hidden');
+  }
+} catch(e) { console.warn('Firebase não inicializado:', e); }
+
+/* --- STATE --- */
+let CU = null; // usuário Firebase atual
+let PA = { id: null, hhRows: [], extraRows: [] }; // proposta em edição
+let PROPOSTAS = []; // cache local
+let PROFISSIONAIS = []; // cache local
+
+/* --- PROFISSIONAIS PADRÃO --- */
+const PROFS_DEFAULT = [
+  {nome:'Engenheiro',          hh:233.420},
+  {nome:'Estagiário',          hh:35.013},
+  {nome:'Técnico (Luciano)',   hh:81.697},
+  {nome:'Técnico Seg. Trab.',  hh:52.5195},
+  {nome:'Encarregado',         hh:64.1905},
+  {nome:'Eletricista',         hh:64.1905},
+  {nome:'Montador',            hh:58.355},
+  {nome:'Ajudante',            hh:40.8485},
+  {nome:'Projetista',          hh:77.0286}
+];
+
+/* ============================== UTILS ============================== */
+function fmt(v){ return 'R$ '+parseFloat(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function showLoading(msg){ document.getElementById('loading').classList.remove('hidden'); document.getElementById('loading-text').textContent = msg||'Aguarde...'; }
+function hideLoading(){ document.getElementById('loading').classList.add('hidden'); }
+function toast(msg, color){ 
+  const t = document.createElement('div'); t.className='toast';
+  t.style.borderLeftColor = color||'var(--av-yellow)';
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3500);
+}
+
+/* ============================== AUTH ============================== */
+function doLogin(){
+  const email = document.getElementById('inp-user').value.trim();
+  const pass  = document.getElementById('inp-pass').value;
+  const err   = document.getElementById('login-err');
+  err.textContent = '';
+
+  if(!FB_OK){
+    // MODO DEMO sem Firebase
+    if(email==='admin@avante.com' && pass==='admin123'){
+      CU = { email, displayName:'Admin', role:'admin' };
+      entrarNoApp();
+    } else if(email==='vendas@avante.com' && pass==='vendas123'){
+      CU = { email, displayName:'Vendas', role:'operador' };
+      entrarNoApp();
+    } else {
+      err.textContent = 'Usuário ou senha inválidos. (Modo demo: admin@avante.com / admin123)';
+    }
+    return;
+  }
+
+  showLoading('Autenticando...');
+  auth.signInWithEmailAndPassword(email, pass)
+    .then(()=>{ hideLoading(); })
+    .catch(e=>{ hideLoading(); err.textContent = 'E-mail ou senha inválidos.'; });
+}
+
+function doLogout(){
+  if(FB_OK){ auth.signOut(); }
+  else {
+    CU = null;
+    document.getElementById('screen-login').classList.remove('hidden');
+    document.getElementById('screen-main').classList.add('hidden');
+  }
+}
+
+if(FB_OK){
+  auth.onAuthStateChanged(user => {
+    if(user){ CU = user; entrarNoApp(); }
+    else {
+      CU = null;
+      document.getElementById('screen-login').classList.remove('hidden');
+      document.getElementById('screen-main').classList.add('hidden');
+    }
+  });
+}
+
+function entrarNoApp(){
+  document.getElementById('screen-login').classList.add('hidden');
+  document.getElementById('screen-main').classList.remove('hidden');
+  document.getElementById('user-label').textContent = CU.displayName||CU.email;
+  document.getElementById('user-role').textContent  = CU.role||'usuário';
+  carregarProfissionais();
+  carregarPropostas();
+  renderDashboard();
+}
+
+/* ============================== FIRESTORE ============================== */
+async function carregarProfissionais(){
+  if(!FB_OK){ PROFISSIONAIS = PROFS_DEFAULT.map((p,i)=>({...p,id:'p'+i})); renderProfissionais(); return; }
+  const snap = await db.collection('profissionais').orderBy('nome').get();
+  if(snap.empty){
+    // seed padrão
+    const batch = db.batch();
+    PROFS_DEFAULT.forEach(p=>{ const ref=db.collection('profissionais').doc(); batch.set(ref,p); });
+    await batch.commit();
+    return carregarProfissionais();
+  }
+  PROFISSIONAIS = snap.docs.map(d=>({id:d.id,...d.data()}));
+  renderProfissionais();
+}
+
+async function carregarPropostas(){
+  if(!FB_OK){ PROPOSTAS=[]; renderListaPropostas(); renderDashboard(); return; }
+  showLoading('Carregando propostas...');
+  db.collection('propostas').orderBy('updatedAt','desc').onSnapshot(snap=>{
+    PROPOSTAS = snap.docs.map(d=>({id:d.id,...d.data()}));
+    hideLoading();
+    renderListaPropostas();
+    renderDashboard();
+  });
+}
+
+async function salvarProposta(){
+  const dados = coletarDados();
+  if(!dados.cliente||!dados.numero){ toast('Preencha o cliente e o número da proposta.','var(--av-red)'); return; }
+  const final = calcFinalFromData(dados);
+  const rev = { data: new Date().toISOString(), usuario: CU.email||CU.displayName||'—', valorFinal: final, dados };
+
+  if(!FB_OK){
+    // modo demo — localStorage
+    let arr = JSON.parse(localStorage.getItem('av_prec')||'[]');
+    if(!PA.id){
+      const id = 'demo_'+Date.now();
+      arr.push({id, status:'Aberta', revisoes:[rev], updatedAt:rev.data});
+      PA.id = id;
+    } else {
+      const p = arr.find(x=>x.id===PA.id);
+      if(p){ p.revisoes.push(rev); p.updatedAt=rev.data; }
+    }
+    localStorage.setItem('av_prec', JSON.stringify(arr));
+    PROPOSTAS = arr;
+    toast('✅ Proposta salva! (modo demo)');
+    renderDashboard(); renderListaPropostas();
+    const nRev = PROPOSTAS.find(x=>x.id===PA.id)?.revisoes?.length||1;
+    document.getElementById('prop-edit-label').textContent = `Editando — ${dados.cliente} | Rev. ${nRev}`;
+    return;
+  }
+
+  showLoading('Salvando...');
+  try {
+    if(!PA.id){
+      const ref = await db.collection('propostas').add({
+        status:'Aberta', revisoes:[rev], updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      PA.id = ref.id;
+    } else {
+      await db.collection('propostas').doc(PA.id).update({
+        revisoes: firebase.firestore.FieldValue.arrayUnion(rev),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    hideLoading();
+    toast('✅ Proposta salva com sucesso!');
+    const prop = PROPOSTAS.find(x=>x.id===PA.id);
+    const nRev = prop ? prop.revisoes.length+1 : 1;
+    document.getElementById('prop-edit-label').textContent = `Editando — ${dados.cliente} | Rev. ${nRev}`;
+  } catch(e){ hideLoading(); toast('Erro ao salvar: '+e.message,'var(--av-red)'); }
+}
+
+async function mudaStatus(id, status){
+  if(!FB_OK){
+    let arr = JSON.parse(localStorage.getItem('av_prec')||'[]');
+    const p = arr.find(x=>x.id===id); if(p) p.status=status;
+    localStorage.setItem('av_prec',JSON.stringify(arr)); PROPOSTAS=arr;
+    renderListaPropostas(); renderDashboard();
+    return;
+  }
+  await db.collection('propostas').doc(id).update({status});
+}
+
+async function salvarProf(){
+  const nome = document.getElementById('new-prof-nome').value.trim();
+  const hh   = parseFloat(document.getElementById('new-prof-hh').value);
+  if(!nome||!hh){ toast('Preencha nome e valor do H.H.','var(--av-red)'); return; }
+  if(!FB_OK){
+    PROFISSIONAIS.push({id:'p'+Date.now(),nome,hh});
+    renderProfissionais(); toggleAddProf();
+    document.getElementById('new-prof-nome').value='';
+    document.getElementById('new-prof-hh').value='';
+    return;
+  }
+  showLoading('Salvando profissional...');
+  await db.collection('profissionais').add({nome,hh});
+  hideLoading(); toast('Profissional adicionado!');
+  document.getElementById('new-prof-nome').value='';
+  document.getElementById('new-prof-hh').value='';
+  toggleAddProf();
+  carregarProfissionais();
+}
+
+async function removeProf(id){
+  if(!confirm('Remover este profissional?')) return;
+  if(!FB_OK){ PROFISSIONAIS=PROFISSIONAIS.filter(p=>p.id!==id); renderProfissionais(); return; }
+  showLoading('Removendo...');
+  await db.collection('profissionais').doc(id).delete();
+  hideLoading(); toast('Profissional removido.');
+  carregarProfissionais();
+}
+
+/* ============================== NAVEGAÇÃO ============================== */
+function showNav(id, btn){
+  ['dashboard','nova-proposta','propostas','profissionais'].forEach(n=>{
+    document.getElementById('nav-'+n).classList.toggle('hidden', n!==id);
+  });
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  if(id==='propostas') renderListaPropostas();
+  if(id==='profissionais') renderProfissionais();
+  if(id==='dashboard') renderDashboard();
+}
+
+function showStab(id, btn){
+  ['st-info','st-hh','st-desl','st-hotel','st-extra','st-resumo'].forEach(t=>{
+    document.getElementById(t).classList.toggle('hidden', t!==id);
+  });
+  document.querySelectorAll('.stab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+}
+
+function initNovaProposta(){
+  showNav('nova-proposta', document.querySelectorAll('.tab')[1]);
+  clearProposta();
+}
+
+/* ============================== PROPOSTA FORM ============================== */
+function clearProposta(){
+  if(PA.id && !confirm('Iniciar nova proposta? A atual permanece salva.')) return;
+  PA = {id:null, hhRows:[], extraRows:[]};
+  ['p-cliente','p-numero','p-descricao','p-local','p-obs'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  const hoje = new Date().toISOString().split('T')[0];
+  document.getElementById('p-data').value = hoje;
+  document.getElementById('p-validade').value = 30;
+  document.getElementById('p-horas-dia').value = 8.8;
+  document.getElementById('p-margem').value = 5;
+  document.getElementById('p-imposto').value = 18;
+  document.getElementById('desl-km').value = 0;
+  document.getElementById('desl-viagens').value = 0;
+  document.getElementById('desl-pkm').value = 1.20;
+  document.getElementById('hotel-diarias').value = 0;
+  document.getElementById('hotel-preco').value = 0;
+  document.getElementById('ref-qtde').value = 0;
+  document.getElementById('ref-preco').value = 25;
+  document.getElementById('prop-edit-label').textContent = 'Nova Proposta';
+  renderHHTable(); renderExtraTable(); calcAll();
+  showStab('st-info', document.querySelector('.stab'));
+}
+
+function coletarDados(){
+  return {
+    cliente:   document.getElementById('p-cliente').value,
+    numero:    document.getElementById('p-numero').value,
+    descricao: document.getElementById('p-descricao').value,
+    local:     document.getElementById('p-local').value,
+    data:      document.getElementById('p-data').value,
+    validade:  document.getElementById('p-validade').value,
+    obs:       document.getElementById('p-obs').value,
+    horasDia:  parseFloat(document.getElementById('p-horas-dia').value)||8.8,
+    margem:    parseFloat(document.getElementById('p-margem').value)||5,
+    imposto:   parseFloat(document.getElementById('p-imposto').value)||18,
+    hhRows:    JSON.parse(JSON.stringify(PA.hhRows)),
+    extraRows: JSON.parse(JSON.stringify(PA.extraRows)),
+    deslKm:    parseFloat(document.getElementById('desl-km').value)||0,
+    deslViac:  parseFloat(document.getElementById('desl-viagens').value)||0,
+    deslPkm:   parseFloat(document.getElementById('desl-pkm').value)||0,
+    hotelDiarias: parseFloat(document.getElementById('hotel-diarias').value)||0,
+    hotelPreco:   parseFloat(document.getElementById('hotel-preco').value)||0,
+    refQtde:      parseFloat(document.getElementById('ref-qtde').value)||0,
+    refPreco:     parseFloat(document.getElementById('ref-preco').value)||0,
+  };
+}
+
+function calcFinalFromData(d){
+  const totHH = d.hhRows.reduce((s,r)=>{
+    const p = PROFISSIONAIS.find(x=>x.id==r.profId); if(!p) return s;
+    return s + r.qtde*((r.dn*d.horasDia*p.hh)+(r.de60*d.horasDia*p.hh*1.6)+(r.de100*d.horasDia*p.hh*2)+(r.an*d.horasDia*p.hh*0.4));
+  },0) * (1 - d.margem/100);
+  const totDesl = d.deslKm * d.deslPkm;
+  const totHosp = d.hotelDiarias*d.hotelPreco + d.refQtde*d.refPreco;
+  const totEx   = d.extraRows.reduce((s,r)=>s+r.qtde*r.preco,0);
+  return (totHH + totDesl + totHosp + totEx) * (1 + d.imposto/100);
+}
+
+/* ============================== TABELAS ============================== */
+function getProfOpts(sel){
+  return PROFISSIONAIS.map(p=>`<option value="${p.id}"${p.id==sel?' selected':''}>${p.nome}</option>`).join('');
+}
+
+function calcRowHH(r){
+  const p = PROFISSIONAIS.find(x=>x.id==r.profId); if(!p) return 0;
+  const hd = parseFloat(document.getElementById('p-horas-dia').value)||8.8;
+  return r.qtde*((r.dn*hd*p.hh)+(r.de60*hd*p.hh*1.6)+(r.de100*hd*p.hh*2)+(r.an*hd*p.hh*0.4));
+}
+
+function renderHHTable(){
+  document.getElementById('hh-body').innerHTML = PA.hhRows.map((r,i)=>`<tr>
+    <td><select onchange="hhCh(${i},'profId',this.value)" style="min-width:150px">${getProfOpts(r.profId)}</select></td>
+    <td><input type="number" value="${r.qtde}" min="1" style="width:46px" onchange="hhCh(${i},'qtde',this.value)" /></td>
+    <td><input type="number" value="${r.dn}"   min="0" style="width:52px" onchange="hhCh(${i},'dn',this.value)" /></td>
+    <td><input type="number" value="${r.de60}" min="0" style="width:52px" onchange="hhCh(${i},'de60',this.value)" /></td>
+    <td><input type="number" value="${r.de100}"min="0" style="width:52px" onchange="hhCh(${i},'de100',this.value)" /></td>
+    <td><input type="number" value="${r.an}"   min="0" style="width:52px" onchange="hhCh(${i},'an',this.value)" /></td>
+    <td style="color:var(--av-green);font-weight:700;white-space:nowrap">${fmt(calcRowHH(r))}</td>
+    <td><button class="btn-xs btn-xs-del" onclick="removeHH(${i})">✕</button></td>
+  </tr>`).join('');
+}
+
+function hhCh(i,f,v){ PA.hhRows[i][f]=f==='profId'?v:(parseFloat(v)||0); renderHHTable(); calcAll(); }
+function addHHRow(){ const p=PROFISSIONAIS[0]||{id:'p0'}; PA.hhRows.push({profId:p.id,qtde:1,dn:0,de60:0,de100:0,an:0}); renderHHTable(); calcAll(); }
+function removeHH(i){ PA.hhRows.splice(i,1); renderHHTable(); calcAll(); }
+
+function renderExtraTable(){
+  document.getElementById('extra-body').innerHTML = PA.extraRows.map((r,i)=>`<tr>
+    <td><input type="text"   value="${r.desc||''}" onchange="exCh(${i},'desc',this.value)" /></td>
+    <td><input type="number" value="${r.qtde}"  min="0" style="width:60px"  onchange="exCh(${i},'qtde',this.value)" /></td>
+    <td><input type="number" value="${r.preco}" min="0" step="0.01" style="width:90px" onchange="exCh(${i},'preco',this.value)" /></td>
+    <td style="color:var(--av-green);font-weight:700;white-space:nowrap">${fmt(r.qtde*r.preco)}</td>
+    <td><button class="btn-xs btn-xs-del" onclick="removeEx(${i})">✕</button></td>
+  </tr>`).join('');
+}
+function exCh(i,f,v){ PA.extraRows[i][f]=f==='desc'?v:(parseFloat(v)||0); renderExtraTable(); calcAll(); }
+function addExtraRow(){ PA.extraRows.push({desc:'',qtde:1,preco:0}); renderExtraTable(); calcAll(); }
+function removeEx(i){ PA.extraRows.splice(i,1); renderExtraTable(); calcAll(); }
+
+/* ============================== CÁLCULO ============================== */
+function calcAll(){
+  const m = parseFloat(document.getElementById('p-margem').value)||0;
+  const totHH = PA.hhRows.reduce((s,r)=>s+calcRowHH(r),0);
+  if(document.getElementById('tot-hh')){
+    document.getElementById('tot-hh').textContent   = fmt(totHH);
+    document.getElementById('tot-hh-m').textContent = fmt(totHH*(1-m/100));
+  }
+  const km=parseFloat(document.getElementById('desl-km').value)||0;
+  const pkm=parseFloat(document.getElementById('desl-pkm').value)||0;
+  if(document.getElementById('tot-desl')) document.getElementById('tot-desl').textContent=fmt(km*pkm);
+  const di=parseFloat(document.getElementById('hotel-diarias').value)||0;
+  const pd=parseFloat(document.getElementById('hotel-preco').value)||0;
+  const nr=parseFloat(document.getElementById('ref-qtde').value)||0;
+  const pr=parseFloat(document.getElementById('ref-preco').value)||0;
+  if(document.getElementById('tot-hotel')){
+    document.getElementById('tot-hotel').textContent=fmt(di*pd);
+    document.getElementById('tot-ref').textContent  =fmt(nr*pr);
+    document.getElementById('tot-hosp').textContent =fmt(di*pd+nr*pr);
+  }
+  const totEx=PA.extraRows.reduce((s,r)=>s+r.qtde*r.preco,0);
+  if(document.getElementById('tot-extra')) document.getElementById('tot-extra').textContent=fmt(totEx);
+}
+
+function renderResumo(){
+  calcAll();
+  const m=parseFloat(document.getElementById('p-margem').value)||0;
+  const totHH=PA.hhRows.reduce((s,r)=>s+calcRowHH(r),0)*(1-m/100);
+  const km=parseFloat(document.getElementById('desl-km').value)||0;
+  const pkm=parseFloat(document.getElementById('desl-pkm').value)||0;
+  const di=parseFloat(document.getElementById('hotel-diarias').value)||0;
+  const pd=parseFloat(document.getElementById('hotel-preco').value)||0;
+  const nr=parseFloat(document.getElementById('ref-qtde').value)||0;
+  const pr=parseFloat(document.getElementById('ref-preco').value)||0;
+  const totEx=PA.extraRows.reduce((s,r)=>s+r.qtde*r.preco,0);
+  const sub=totHH+km*pkm+(di*pd+nr*pr)+totEx;
+  const imp=parseFloat(document.getElementById('p-imposto').value)||0;
+  document.getElementById('res-hh').textContent    = fmt(totHH);
+  document.getElementById('res-desl').textContent  = fmt(km*pkm);
+  document.getElementById('res-hosp2').textContent = fmt(di*pd+nr*pr);
+  document.getElementById('res-extra').textContent = fmt(totEx);
+  document.getElementById('res-sub').textContent   = fmt(sub);
+  document.getElementById('res-final').textContent = fmt(sub*(1+imp/100));
+  const cl=document.getElementById('p-cliente').value;
+  const ds=document.getElementById('p-descricao').value;
+  const num=document.getElementById('p-numero').value;
+  document.getElementById('resumo-ident').innerHTML =
+    `<strong style="color:var(--av-dark)">${cl||'(cliente)'}</strong> — ${ds||'(serviço)'}
+     <span style="color:var(--av-muted);font-size:11px"> | Proposta ${num||'—'}</span>`;
+}
+
+/* ============================== RENDERS ============================== */
+function statusChip(s){
+  const m={Aberta:'chip-ab','Em negociação':'chip-neg',Aprovada:'chip-ap',Recusada:'chip-rec'};
+  return `<span class="chip ${m[s]||'chip-ab'}">${s}</span>`;
+}
+
+function renderDashboard(){
+  const total    = PROPOSTAS.length;
+  const abertas  = PROPOSTAS.filter(p=>p.status==='Aberta'||p.status==='Em negociação').length;
+  const aprovadas= PROPOSTAS.filter(p=>p.status==='Aprovada').length;
+  document.getElementById('dm-total').textContent   = total;
+  document.getElementById('dm-abertas').textContent = abertas;
+  document.getElementById('dm-aprov').textContent   = aprovadas;
+  const rec = document.getElementById('dash-recentes');
+  if(!PROPOSTAS.length){ rec.innerHTML='<p style="color:var(--av-muted);font-size:13px">Nenhuma proposta ainda.</p>'; return; }
+  rec.innerHTML = PROPOSTAS.slice(0,6).map(p=>{
+    const u = p.revisoes[p.revisoes.length-1];
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f7f6f0">
+      <div><span style="font-weight:600;font-size:13px">${u.dados.cliente}</span>
+           <span style="font-size:11px;color:var(--av-muted)"> — ${u.dados.numero}</span></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        ${statusChip(p.status)}
+        <span style="font-weight:700;color:var(--av-green)">${fmt(u.valorFinal)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderListaPropostas(){
+  const el = document.getElementById('lista-propostas');
+  if(!PROPOSTAS.length){ el.innerHTML='<p style="color:var(--av-muted);font-size:13px">Nenhuma proposta cadastrada.</p>'; return; }
+  el.innerHTML = PROPOSTAS.map(p=>{
+    const u = p.revisoes[p.revisoes.length-1];
+    const d = u.dados;
+    return `<div class="prop-item">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="prop-nome">${d.cliente} <span class="prop-num">— ${d.numero}</span></div>
+          <div style="font-size:11px;color:var(--av-muted);margin-top:2px">${d.descricao||'—'}${d.local?' · '+d.local:''}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="prop-valor">${fmt(u.valorFinal)}</div>
+          <div style="margin-top:4px">${statusChip(p.status)}</div>
+        </div>
+      </div>
+      <div class="prop-actions">
+        <button class="btn-xs" onclick="toggleRevs('${p.id}')">📋 ${p.revisoes.length} revisão(ões)</button>
+        <button class="btn-xs" onclick="editarProposta('${p.id}')">✏️ Editar / Nova revisão</button>
+        <select onchange="mudaStatus('${p.id}',this.value)"
+          style="font-size:11px;padding:4px 8px;border-radius:6px;border:1px solid #e0dfd8;background:#fff;width:auto">
+          ${['Aberta','Em negociação','Aprovada','Recusada'].map(s=>`<option${p.status===s?' selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+      <div id="revs-${p.id}" class="rev-list hidden">
+        ${p.revisoes.map((r,i)=>`<div class="rev-item">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="rev-chip" style="${i===p.revisoes.length-1?'background:var(--av-yellow);color:var(--av-dark)':'background:#f0efea;color:var(--av-muted)'}">
+              Rev. ${i+1}
+            </span>
+            <span style="font-size:11px;color:var(--av-dark)">${new Date(r.data).toLocaleString('pt-BR')}</span>
+            <span style="font-size:10px;color:var(--av-muted)">${r.usuario}</span>
+          </div>
+          <span style="font-size:13px;font-weight:700;color:var(--av-green)">${fmt(r.valorFinal)}</span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleRevs(id){ document.getElementById('revs-'+id).classList.toggle('hidden'); }
+
+function editarProposta(id){
+  const prop = PROPOSTAS.find(x=>x.id===id); if(!prop) return;
+  const d = prop.revisoes[prop.revisoes.length-1].dados;
+  PA.id = id;
+  PA.hhRows    = JSON.parse(JSON.stringify(d.hhRows));
+  PA.extraRows = JSON.parse(JSON.stringify(d.extraRows));
+  const map = {cliente:'p-cliente',numero:'p-numero',descricao:'p-descricao',local:'p-local',data:'p-data',validade:'p-validade',obs:'p-obs'};
+  Object.entries(map).forEach(([k,id])=>{ const el=document.getElementById(id); if(el) el.value=d[k]||''; });
+  document.getElementById('p-horas-dia').value    = d.horasDia;
+  document.getElementById('p-margem').value       = d.margem;
+  document.getElementById('p-imposto').value      = d.imposto;
+  document.getElementById('desl-km').value        = d.deslKm;
+  document.getElementById('desl-viagens').value   = d.deslViac;
+  document.getElementById('desl-pkm').value       = d.deslPkm;
+  document.getElementById('hotel-diarias').value  = d.hotelDiarias;
+  document.getElementById('hotel-preco').value    = d.hotelPreco;
+  document.getElementById('ref-qtde').value       = d.refQtde;
+  document.getElementById('ref-preco').value      = d.refPreco;
+  document.getElementById('prop-edit-label').textContent = `Editando — ${d.cliente} | Rev. ${prop.revisoes.length + 1}`;
+  renderHHTable(); renderExtraTable(); calcAll();
+  showNav('nova-proposta', document.querySelectorAll('.tab')[1]);
+  showStab('st-info', document.querySelector('.stab'));
+}
+
+function renderProfissionais(){
+  document.getElementById('lista-profissionais').innerHTML =
+    `<table>
+      <thead><tr><th>Profissional</th><th>H.N. (R$/h)</th><th>H.E. 60%</th><th>H.E. 100%</th><th>Ad. Not. 40%</th><th></th></tr></thead>
+      <tbody>${PROFISSIONAIS.map(p=>`<tr>
+        <td style="font-weight:600">${p.nome}</td>
+        <td>${p.hh.toFixed(3)}</td>
+        <td>${(p.hh*1.6).toFixed(3)}</td>
+        <td>${(p.hh*2).toFixed(3)}</td>
+        <td>${(p.hh*0.4).toFixed(3)}</td>
+        <td><button class="btn-xs btn-xs-del" onclick="removeProf('${p.id}')">✕</button></td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function toggleAddProf(){ document.getElementById('add-prof-form').classList.toggle('hidden'); }
+
+/* --- ENTER no login --- */
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.getElementById('inp-pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+  document.getElementById('p-data').value = new Date().toISOString().split('T')[0];
+});
+</script>
+</body>
+</html>
